@@ -365,11 +365,19 @@ class IncomingMessage {
         if (isset($objNew->plain)) {
             switch ($objNew->plain->structure->encoding) {
                 case 3:
-                    $objNew->text = imap_base64(mb_convert_encoding( $objNew->plain, "utf-8", $objNew->plain->charset ));
+                    $objNew->text = imap_base64((string) $objNew->plain);
                     break;
                 default:
-                    $objNew->text = quoted_printable_decode(mb_convert_encoding( $objNew->plain, "utf-8", $objNew->plain->charset ));
+                    $objNew->text = quoted_printable_decode((string) $objNew->plain);
                     break;
+            }
+            // The charset describes the bytes after transfer decoding.
+            if (isset($objNew->text) && is_string($objNew->text) && $objNew->plain->charset) {
+                try {
+                    $objNew->text = mb_convert_encoding($objNew->text, 'UTF-8', $objNew->plain->charset);
+                } catch (\ValueError $e) {
+                    // Keep the decoded bytes when the sender supplied an unknown charset.
+                }
             }
             $objNew->types[] = 'text';
         } else {
