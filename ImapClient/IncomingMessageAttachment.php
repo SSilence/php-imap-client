@@ -53,12 +53,24 @@ class IncomingMessageAttachment {
         if (is_object($this->_incomingObject->structure) &&
             property_exists($this->_incomingObject->structure, 'ifdparameters') &&
             $this->_incomingObject->structure->ifdparameters) {
+            $extended = null;
             foreach ($this->_incomingObject->structure->dparameters as $param) {
-                if (strtolower($param->attribute) === 'filename') {
+                $attribute = strtolower($param->attribute);
+                if ($attribute === 'filename') {
                     $this->name = $param->value;
-                    break;
+                    if ($this->name !== '') {
+                        return;
+                    }
+                }
+                // RFC 2231 single-part UTF-8 filename, with optional language.
+                if ($attribute === 'filename*' && preg_match("/^utf-8'[^']*'(.+)$/i", $param->value, $matches)) {
+                    $name = rawurldecode($matches[1]);
+                    if (preg_match('~^[^/\\\\:\x00-\x1f]+$~uD', $name) && $name !== '.' && $name !== '..') {
+                        $extended = $name;
+                    }
                 }
             }
+            $this->name = $extended ?? $this->name;
         } elseif (is_object($this->_incomingObject->structure) &&
             property_exists($this->_incomingObject->structure, 'ifparameters') &&
             $this->_incomingObject->structure->ifparameters) {
